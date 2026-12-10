@@ -9,6 +9,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
@@ -33,27 +34,52 @@ class ShopPages {
     }
 
     @GetMapping({"/", "/login", "/app"})
-    String landing(HttpServletRequest request, HttpServletResponse response, Model model) {
+    String landing(@RequestParam(name="shop", required=false) String requestedShop,
+                   HttpServletRequest request, HttpServletResponse response, Model model) {
         var user = prepare(request, response, model);
+        model.addAttribute("requestedShop", requestedShop);
         if ("guest".equals(user.get("role")) || request.getParameter("lineConsent") != null
             || request.getParameter("managerInvite") != null || request.getParameter("liff.state") != null
             || request.getParameter("code") != null) return "login";
         var stores = catalog.stores(request);
         model.addAttribute("stores", stores);
-        if ("platform".equals(user.get("role")) || stores.isEmpty()) return "stores";
-        String slug = (String) stores.getFirst().get("slug");
-        return "redirect:/shops/" + slug + ("merchant".equals(user.get("role")) ? "/manage" : "");
+        if ("platform".equals(user.get("role"))) return "stores";
+        if ("merchant".equals(user.get("role"))) {
+            if (stores.isEmpty()) return "stores";
+            return "redirect:/shops/" + stores.getFirst().get("slug") + "/manage";
+        }
+        if (requestedShop == null) {
+            if (stores.isEmpty()) return "stores";
+            return customerShopRedirect((String) stores.getFirst().get("slug"));
+        }
+        var store = findStore(stores, requestedShop);
+        model.addAttribute("store", store);
+        model.addAttribute("canManage", false);
+        model.addAttribute("products", catalog.products(access.id(store, "id"), request));
+        return "shop";
+    }
+
+    private static Map<String,Object> findStore(List<Map<String,Object>> stores, String slug) {
+        return stores.stream().filter(item -> slug.equals(item.get("slug"))).findFirst()
+            .orElseThrow(ShopPages::missing);
+    }
+
+    private static String customerShopRedirect(String slug) {
+        return "redirect:/?shop=" + slug;
     }
 
     @GetMapping({"/shops/{slug}", "/shops/{slug}/{page}"})
     String shop(@PathVariable String slug, @PathVariable(required=false) String page,
                 HttpServletRequest request, HttpServletResponse response, Model model) {
         var user = prepare(request, response, model);
-        if ("guest".equals(user.get("role"))) return "login";
+        if ("guest".equals(user.get("role"))) {
+            model.addAttribute("requestedShop", slug);
+            return "login";
+        }
         if (page != null && !STORE_PAGES.contains(page)) throw missing();
         var stores = catalog.stores(request);
-        var store = stores.stream().filter(item -> slug.equals(item.get("slug"))).findFirst()
-            .orElseThrow(ShopPages::missing);
+        var store = findStore(stores, slug);
+        if (page == null && "customer".equals(user.get("role"))) return customerShopRedirect(slug);
         long id = access.id(store, "id");
         boolean canManage = access.manager(access.require(request), id);
         model.addAttribute("stores", stores);
@@ -65,7 +91,7 @@ class ShopPages {
         }
         if ("orders".equals(page) || "manage".equals(page)) {
             boolean manage = "manage".equals(page);
-            if (manage && !canManage) return "redirect:/shops/" + slug;
+            if (manage && !canManage) return customerShopRedirect(slug);
             model.addAttribute("manage", manage);
             model.addAttribute("orders", orders.list(id, manage, request));
             model.addAttribute("products", manage ? catalog.products(id, request) : List.of());
@@ -89,9 +115,11 @@ class ShopPages {
     String product(@PathVariable String slug, @PathVariable long productId, HttpServletRequest request,
                    HttpServletResponse response, Model model) {
         var user = prepare(request, response, model);
-        if ("guest".equals(user.get("role"))) return "login";
-        var store = catalog.stores(request).stream().filter(item -> slug.equals(item.get("slug"))).findFirst()
-            .orElseThrow(ShopPages::missing);
+        if ("guest".equals(user.get("role"))) {
+            model.addAttribute("requestedShop", slug);
+            return "login";
+        }
+        var store = findStore(catalog.stores(request), slug);
         long id = access.id(store, "id");
         var product = catalog.products(id, request).stream().filter(item -> access.id(item, "id") == productId)
             .findFirst().orElseThrow(ShopPages::missing);

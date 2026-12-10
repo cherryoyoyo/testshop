@@ -28,7 +28,7 @@
       <p th:text="${canManage ? '已上架 ' + products.size() + ' / 20 件' : products.size() + ' 件商品'}"></p>
     </div>
     <div class="actions">
-      <select th:if="${stores.size() > 1}" data-shop-switch aria-label="切換商店">
+      <select th:if="${user['role'] != 'customer' and stores.size() > 1}" data-shop-switch aria-label="切換商店">
         <option th:each="other : ${stores}" th:value="@{/shops/{slug}(slug=${other['slug']})}"
                 th:text="${other['name']}" th:selected="${other['slug'] == store['slug']}"></option>
       </select>

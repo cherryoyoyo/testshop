@@ -24,6 +24,10 @@
 
 未登入與登出後會進入登入頁，商店與商品資料須登入才能存取。平台方登入後會看到商店清單與各店管理員，點店名可開啟其商品列表。登入頁的「顧客」「hanna花藝」「黑皮陶藝」「新店家」「第三方」按鈕會帶入該角色的測試帳號和密碼，再按「登入」即可。「第三方」使用平台管理員帳號。測試按鈕在 `DEMO_MODE=true` 時顯示。可開兩個不同瀏覽器設定檔，同時使用客戶與店家登入。停止服務使用 `docker compose down`，MySQL 資料與照片會保留在 Docker volumes。採用 `docker compose up -d` 可重新啟動。需要改本機埠時，複製 `.env.example` 為 `.env`，修改 `WEB_PORT`。
 
+### 顧客入口
+
+顧客透過同一個商品頁進入不同商家。網址的 `shop` 是商家代碼，例如 `http://localhost:5173/?shop=flower` 或 `http://localhost:5173/?shop=jewelry`。尚未登入時，登入完成後會回到所選商家。未指定商家時預設開第一家商店；店家管理員及第三方平台仍會進入各自的管理入口。
+
 ### 個別在本機開發
 
 使用 Java 21、Maven 3.9 與 MySQL 8.4。建立 `earth` 資料庫後，依環境設定 `DB_URL`、`DB_USER`、`DB_PASSWORD`。後端啟動時會執行 `schema.sql`。

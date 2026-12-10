@@ -6,6 +6,7 @@ const passwordForm = document.getElementById('password-login')
 const inviteKey = 'earth-manager-invite'
 const intentKey = 'earth-line-intent'
 const noticeKey = 'simpleshop-site-notice'
+const shopKey = 'simpleshop-login-shop'
 let liffReady
 
 export function message(text) {
@@ -61,6 +62,16 @@ export function loadLiff() {
   return liffReady
 }
 
+function shopEntrance(slug) {
+  return slug ? '/?shop=' + encodeURIComponent(slug) : '/'
+}
+
+function completeLogin() {
+  const slug = sessionStorage.getItem(shopKey)
+  sessionStorage.removeItem(shopKey)
+  location.replace(shopEntrance(slug))
+}
+
 async function afterLogin() {
   sessionStorage.removeItem(intentKey)
   sessionStorage.removeItem('earth-line-logged-out')
@@ -71,6 +82,7 @@ async function afterLogin() {
       const result = await post('/store-manager-invites/accept', {token:invite})
       sessionStorage.setItem(noticeKey, result.pending ? '邀請申請已送出，等待平台方核准。' : '已接受店家管理員邀請。')
       if (!result.pending && result.user.role === 'merchant') {
+        sessionStorage.removeItem(shopKey)
         location.replace('/shops/' + encodeURIComponent(result.slug) + '/manage')
         return
       }
@@ -78,7 +90,7 @@ async function afterLogin() {
       sessionStorage.setItem(noticeKey, error.message)
     }
   }
-  location.replace('/')
+  completeLogin()
 }
 
 async function signInWithLine({continueLogin = false} = {}) {
@@ -120,10 +132,15 @@ document.getElementById('logout')?.addEventListener('click', event => run(event.
   sessionStorage.removeItem(intentKey)
   sessionStorage.removeItem(inviteKey)
   sessionStorage.setItem('earth-line-logged-out','1')
-  location.replace('/login')
+  sessionStorage.removeItem(shopKey)
+  location.replace(config.role === 'customer' && config.slug ? shopEntrance(config.slug) : '/login')
 }))
 
 if (lineButton) {
+  if (config.requestedShop) sessionStorage.setItem(shopKey, config.requestedShop)
+  else if (!config.consentResult && !sessionStorage.getItem(intentKey) && !query.has('liff.state')) {
+    sessionStorage.removeItem(shopKey)
+  }
   const skipInvite = document.getElementById('skip-invite')
   const invited = query.get('managerInvite')
   if (invited) sessionStorage.setItem(inviteKey, invited)
@@ -139,7 +156,7 @@ if (lineButton) {
     run(event.submitter, async () => {
       const data = new FormData(passwordForm)
       await post('/auth/login', {username:data.get('account'), password:data.get('password')})
-      location.replace('/')
+      completeLogin()
     })
   })
   const demos = {
