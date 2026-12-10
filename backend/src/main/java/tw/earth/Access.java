@@ -81,7 +81,7 @@ class Access {
         if (!platform(require(request))) throw new ResponseStatusException(FORBIDDEN, "需要平台管理權限");
     }
 
-    Object me(HttpServletRequest request) {
+    Map<String,Object> me(HttpServletRequest request) {
         Long account = account(request);
         if (account == null) return Map.of("role", "guest");
         var user = row("SELECT id, name, platform, line_sub FROM accounts WHERE id=?", account);

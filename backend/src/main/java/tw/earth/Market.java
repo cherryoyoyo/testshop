@@ -17,7 +17,7 @@ public class Market {
     @Bean
     OncePerRequestFilter protectApi(Access access) {
         var publicRoutes = java.util.Set.of("/api/config", "/api/auth/me",
-            "/api/auth/login", "/api/auth/line", "/api/store-map/callback");
+            "/api/auth/login", "/api/auth/line", "/api/auth/line-consent", "/api/auth/line-consent/callback", "/api/store-map/callback");
         return new OncePerRequestFilter() {
             @Override
             protected void doFilterInternal(HttpServletRequest request,

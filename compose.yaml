@@ -23,7 +23,9 @@ services:
     volumes:
       - test_mail:/data
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     depends_on:
       mysql:
         condition: service_healthy
@@ -38,6 +40,7 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
       LINE_CHANNEL_ID: ${LINE_CHANNEL_ID:-2013090136}
+      LINE_CHANNEL_SECRET: ${LINE_CHANNEL_SECRET:-}
       LINE_LIFF_ID: ${LINE_LIFF_ID:-2013090136-O5OVHGX1}
       PLATFORM_LINE_SUB: ${PLATFORM_LINE_SUB:-}
       PCSC_ESHOP_PARENT: ${PCSC_ESHOP_PARENT:-}

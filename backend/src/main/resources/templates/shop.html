@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(${store['name']}, ~{::section})}">
+<section>
+  <div class="heading">
+    <div><h1 th:text="${store['name']}"></h1><p th:text="${store['description']}"></p></div>
+    <div class="actions">
+      <a class="button" th:href="${'/app#/s/' + store['slug'] + '/cart'}">購物車</a>
+      <a th:href="${'/app#/s/' + store['slug'] + '/orders'}">我的訂單</a>
+      <a th:if="${canManage}" th:href="@{/shops/{slug}/manage(slug=${store['slug']})}">訂單管理</a>
+    </div>
+  </div>
+  <nav class="actions" th:if="${stores.size() > 1}" aria-label="切換商店">
+    <a th:each="other : ${stores}" th:href="@{/shops/{slug}(slug=${other['slug']})}" th:text="${other['name']}"></a>
+  </nav>
+  <p th:if="${products.isEmpty()}">目前沒有上架商品。</p>
+  <div class="grid">
+    <article class="panel product" th:each="item : ${products}">
+      <img th:if="${item['photo'] != null and !item['photo'].isBlank()}" th:src="${item['photo']}" alt="" loading="lazy">
+      <h2><a th:href="${'/app#/s/' + store['slug'] + '/product/' + item['id']}" th:text="${item['name']}"></a></h2>
+      <p th:text="${item['description']}"></p>
+    </article>
+  </div>
+</section>
+</html>

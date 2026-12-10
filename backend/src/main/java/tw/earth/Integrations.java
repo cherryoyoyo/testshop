@@ -2,7 +2,9 @@ package tw.earth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
 import java.nio.file.*;
+import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
@@ -10,6 +12,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.UriComponentsBuilder;
 import static tw.earth.Access.*;
 
 @RestController
@@ -20,14 +23,14 @@ class Integrations {
     private final Access access;
     private final ObjectMapper json;
     private final Path photos;
-    private final String channel, liff, publicUrl, mapMerchant, mapSubtype;
+    private final String channel, liff, publicUrl, channelSecret, mapMerchant, mapSubtype;
     private final boolean mapTest;
     private final String pcscParent, pcscShop, pcscPassword;
     private static final String PCSC_MAP = "https://emap.pcsc.com.tw/ecmap/default.aspx";
 
     Integrations(Access access, ObjectMapper json, @Value("${PHOTO_DIR:./uploads}") String photoDir,
         @Value("${LINE_CHANNEL_ID:}") String channel, @Value("${LINE_LIFF_ID:}") String liff,
-        @Value("${PUBLIC_URL:}") String publicUrl,
+        @Value("${PUBLIC_URL:}") String publicUrl, @Value("${LINE_CHANNEL_SECRET:}") String channelSecret,
         @Value("${ECPAY_MERCHANT_ID:}") String mapMerchant, @Value("${ECPAY_SUBTYPE:UNIMARTC2C}") String mapSubtype,
         @Value("${ECPAY_STAGE:true}") boolean mapTest,
         @Value("${PCSC_ESHOP_PARENT:}") String pcscParent, @Value("${PCSC_ESHOP_ID:}") String pcscShop,
@@ -36,6 +39,7 @@ class Integrations {
         this.json = json;
         this.photos = Path.of(photoDir).toAbsolutePath().normalize();
         this.channel = channel;
+        this.channelSecret = channelSecret.strip();
         this.liff = liff;
         this.publicUrl = publicUrl.replaceAll("/+$", "");
         this.mapMerchant = mapMerchant;
@@ -49,9 +53,9 @@ class Integrations {
     record Login(String username, String password, String idToken) {}
 
     @GetMapping("/config")
-    Object config() {
+    Map<String,Object> config() {
         return Map.of("demo", access.demo, "liffId", channel.isBlank() ? "" : liff,
-            "storeMap", pcscConfigured(),
+            "storeMap", pcscConfigured(), "lineConsent", lineConsentEnabled(), "inviteBaseUrl", publicUrl.startsWith("https://") ? publicUrl : "",
             "ecpayMap", !mapMerchant.isBlank() && publicUrl.startsWith("https://"));
     }
 
@@ -75,9 +79,89 @@ class Integrations {
     @PostMapping("/auth/line")
     Object line(@RequestBody Login input, HttpServletRequest request) {
         if (channel.isBlank() || liff.isBlank()) throw bad("尚未設定 LINE LIFF");
+        return verifyLineSignIn(input.idToken(), null, request);
+    }
+
+    private boolean lineConsentEnabled() {
+        if (channel.isBlank() || channelSecret.isBlank() || !publicUrl.startsWith("https://")) return false;
+        try {
+            URI url = URI.create(publicUrl);
+            return url.getHost() != null && url.getUserInfo() == null && url.getQuery() == null
+                && url.getFragment() == null && url.getPath().isEmpty();
+        } catch (IllegalArgumentException error) {
+            return false;
+        }
+    }
+
+    private String lineCallbackUrl() {
+        return publicUrl + "/api/auth/line-consent/callback";
+    }
+
+    private record LineConsentAttempt(String state, String nonce, Instant expires) {}
+
+    @PostMapping("/auth/line-consent")
+    Map<String,String> startLineConsent(HttpServletRequest request) {
+        if (!lineConsentEnabled()) throw bad("請設定 LINE_CHANNEL_SECRET 與 HTTPS PUBLIC_URL");
+        var attempt = new LineConsentAttempt(UUID.randomUUID().toString(), UUID.randomUUID().toString(),
+            Instant.now().plusSeconds(600));
+        request.getSession().setAttribute("lineConsentAttempt", attempt);
+        String url = UriComponentsBuilder.fromUriString("https://access.line.me/oauth2/v2.1/authorize")
+            .queryParam("response_type", "code")
+            .queryParam("client_id", channel)
+            .queryParam("redirect_uri", "{callback}")
+            .queryParam("scope", "{scope}")
+            .queryParam("state", attempt.state())
+            .queryParam("nonce", attempt.nonce())
+            .queryParam("prompt", "consent")
+            .encode().buildAndExpand(lineCallbackUrl(), "openid profile").toUriString();
+        return Map.of("url", url);
+    }
+
+    @GetMapping("/auth/line-consent/callback")
+    ResponseEntity<Void> finishLineConsent(@RequestParam(required=false) String code,
+        @RequestParam(required=false) String state, @RequestParam(required=false) String error,
+        HttpServletRequest request) {
+        if (!lineConsentEnabled()) throw bad("尚未設定 LINE 授權登入");
+        var session = request.getSession(false);
+        LineConsentAttempt attempt;
+        if (session == null) return lineConsentResult("expired");
+        synchronized (session) {
+            if (!(session.getAttribute("lineConsentAttempt") instanceof LineConsentAttempt saved)
+                || !saved.state().equals(state) || !saved.expires().isAfter(Instant.now())) {
+                return lineConsentResult("expired");
+            }
+            attempt = saved;
+            session.removeAttribute("lineConsentAttempt");
+        }
+        if (error != null || code == null || code.isBlank()) return lineConsentResult("cancelled");
+
+        var form = new LinkedMultiValueMap<String,String>();
+        form.add("grant_type", "authorization_code");
+        form.add("code", code);
+        form.add("redirect_uri", lineCallbackUrl());
+        form.add("client_id", channel);
+        form.add("client_secret", channelSecret);
+        try {
+            var tokens = RestClient.create().post().uri("https://api.line.me/oauth2/v2.1/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve().body(Map.class);
+            if (tokens == null || !(tokens.get("id_token") instanceof String idToken)) return lineConsentResult("failed");
+            verifyLineSignIn(idToken, attempt.nonce(), request);
+            return lineConsentResult("ok");
+        } catch (RestClientException | org.springframework.web.server.ResponseStatusException failure) {
+            return lineConsentResult("failed");
+        }
+    }
+
+    private ResponseEntity<Void> lineConsentResult(String status) {
+        return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(publicUrl + "/?lineConsent=" + status))
+            .cacheControl(CacheControl.noStore()).header("Referrer-Policy", "no-referrer").build();
+    }
+
+    private Object verifyLineSignIn(String idToken, String nonce, HttpServletRequest request) {
         var form = new LinkedMultiValueMap<String,String>();
         form.add("client_id", channel);
-        form.add("id_token", required(input.idToken(), 10000, "LINE ID token"));
+        form.add("id_token", required(idToken, 10000, "LINE ID token"));
+        if (nonce != null) form.add("nonce", nonce);
         Map<?,?> claims;
         try {
             claims = RestClient.create().post().uri("https://api.line.me/oauth2/v2.1/verify")
@@ -88,6 +172,7 @@ class Integrations {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_GATEWAY, "目前無法連線至 LINE");
         }
         if (claims == null || !channel.equals(claims.get("aud")) || !"https://access.line.me".equals(claims.get("iss"))
+            || (nonce != null && !nonce.equals(claims.get("nonce")))
             || !(claims.get("sub") instanceof String sub) || !sub.matches("U[0-9a-fA-F]{32}")) {
             throw bad("LINE 帳號識別資料無效");
         }
@@ -99,7 +184,7 @@ class Integrations {
     }
 
     @GetMapping("/auth/line-id")
-    Object lineId(HttpServletRequest request) {
+    Map<String,String> lineId(HttpServletRequest request) {
         var row = access.row("SELECT line_sub FROM accounts WHERE id=?", access.require(request));
         return Map.of("lineId", Objects.toString(row.get("line_sub"), ""));
     }
@@ -197,7 +282,7 @@ class Integrations {
             const key = 'simpleshop-store-map';
             const raw = sessionStorage.getItem(key);
             const draft = raw && JSON.parse(raw);
-            if (draft && draft.state === pickup.state && /^\\/#\\/s\\/[a-z0-9-]+\\/cart$/.test(draft.returnTo)) {
+            if (draft && draft.state === pickup.state && /^(?:\\/app|\\/)#\\/s\\/[a-z0-9-]+\\/cart$/.test(draft.returnTo)) {
                 draft.selected = pickup;
                 sessionStorage.setItem(key, JSON.stringify(draft));
                 location.replace(draft.returnTo);

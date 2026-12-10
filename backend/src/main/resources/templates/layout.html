@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, content)">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f3ec">
+  <title th:text="${title + '｜SimpleShop'}">SimpleShop</title>
+  <link rel="stylesheet" th:href="@{/site/site.css}">
+  <script type="module" th:src="@{/site/site.js}"></script>
+</head>
+<body th:data-role="${user['role']}" th:data-liff-id="${config['liffId']}"
+      th:data-line-consent="${config['lineConsent']}" th:data-public-url="${config['inviteBaseUrl']}"
+      th:data-consent-result="${consentResult}">
+  <header>
+    <a class="brand" th:href="@{/}">SimpleShop <span>簡單購</span></a>
+    <nav th:if="${user['role'] != 'guest'}" aria-label="帳號">
+      <a th:href="@{/account}" th:text="${user['name']}">帳號資料</a>
+      <button type="button" class="secondary" id="logout">登出</button>
+    </nav>
+  </header>
+  <main>
+    <p id="site-status" role="status" hidden></p>
+    <div th:replace="${content}"></div>
+  </main>
+</body>
+</html>

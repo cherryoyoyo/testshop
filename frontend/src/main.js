@@ -4,6 +4,11 @@ import App from './App.vue'
 import './style.css'
 
 const url = new URL(location.href)
+const lineConsentResult = url.searchParams.get('lineConsent')
+if (lineConsentResult) {
+  url.searchParams.delete('lineConsent')
+  history.replaceState(history.state, '', url)
+}
 const invite = url.searchParams.get('managerInvite')
 if (invite) {
   sessionStorage.setItem('earth-manager-invite', invite)
@@ -27,4 +32,4 @@ const router = createRouter({
   ],
   scrollBehavior: () => ({ top: 0 }),
 })
-createApp(App).use(router).mount('#app')
+createApp(App, {lineConsentResult}).use(router).mount('#app')

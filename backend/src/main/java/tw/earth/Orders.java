@@ -28,7 +28,7 @@ class Orders {
     record Status(String status, Integer revision) {}
 
     @GetMapping
-    Object list(@PathVariable long store, @RequestParam(defaultValue="false") boolean manage, HttpServletRequest request) {
+    List<Map<String,Object>> list(@PathVariable long store, @RequestParam(defaultValue="false") boolean manage, HttpServletRequest request) {
         long account = access.require(request);
         if (manage) access.requireManager(request, store);
         String mailState = manage ? """

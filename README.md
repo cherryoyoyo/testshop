@@ -1,6 +1,6 @@
 # EasyShop｜SimpleShop 簡單購
 
-多店商城原始碼。Vue 3 前端、Spring Boot 3 / Java 21 REST API、MySQL 8.4。三個服務獨立執行。前端的 Vite 開發伺服器或 Nginx 將 `/api` 代理到後端，讓登入與 API 使用同一個網站來源。
+多店商城原始碼。Spring Boot 3 / Java 21 使用 Thymeleaf 呈現登入、帳號資料、商店總覽、商品列表和訂單管理入口。結帳、商品編輯、店家設定與邀請使用原有 Vue 互動工作台（`/app`）。Spring Boot 同時提供工作台的靜態資源與 API；Nginx 將整站代理到 Spring Boot。資料庫沿用 MySQL 8.4。
 
 ## 本機啟動
 
@@ -91,8 +91,10 @@ docker compose ps
 2. 將網站透過可由 LINE 手機開啟的 HTTPS 網址提供服務，LIFF Endpoint URL 設為網站根網址，例如 `https://shop.example.com/`。在 `.env` 設定 `LINE_CHANNEL_ID`、`LINE_LIFF_ID`、`PUBLIC_URL`，HTTPS 啟用 `COOKIE_SECURE=true`，重新啟動 Compose。對外測試請使用自己的資料庫和帳號。
 3. 用自己的 LINE 打開 `https://liff.line.me/<你的 LIFF ID>`，然後在網站登入頁按「使用 LINE 登入」。後端向 LINE 驗證 ID token，首次驗證成功會建立客戶帳號。客戶預設進第一家商店，也可切換商店。
 4. 點右上角名稱，在「帳號資料」複製 **LINE 使用者 ID**（由 LINE 簽發的 `sub`，通常是 `U` 開頭）。這個值需在你的 LINE 完成登入後取得。LINE 個人設定中的公開搜尋 ID 可供加好友，帳號權限則以經驗證的 `sub` 判定。
-5. 要讓 LINE 帳號成為某店管理人，平台在首頁點「新增管理人」並選商店，或由店家在「商店設定 → 管理人員」加入。輸入相同 LINE Provider 的 U 開頭 33 字元使用者 ID。
-6. 你的平台主帳號由 `PLATFORM_LINE_SUB` 指定。用同一個「使用 LINE 登入」入口登入後，平台首頁會出現「平台管理員」。在這裡填另一位使用者的 U 開頭 LINE 使用者 ID，即可授權對方管理所有商店。對方從同一個 LIFF 登出再登入，就會進入平台。這個入口的授權或撤銷只開放給平台主帳號；本機第三方測試帳號可操作平台功能。
+5. 要讓 LINE 帳號成為某店管理人，平台在首頁進入「平台管理工作台」，點「新增管理人員」並選商店，或由店家在「商店設定 → 管理人員」加入。輸入相同 LINE Provider 的 U 開頭 33 字元使用者 ID。
+6. 你的平台主帳號由 `PLATFORM_LINE_SUB` 指定。用同一個「使用 LINE 登入」入口登入後，平台管理工作台會顯示「平台管理員」。在這裡填另一位使用者的 U 開頭 LINE 使用者 ID，即可授權對方管理所有商店。對方從同一個 LIFF 登出再登入，就會進入平台。這個入口的授權或撤銷只開放給平台主帳號；本機第三方測試帳號可操作平台功能。
+
+有需要每次顯示 LINE 同意頁時，在同一份 `.env` 設定 `LINE_CHANNEL_SECRET` 和 HTTPS `PUBLIC_URL`。到同一個 LINE Login channel 的 **LINE Login → Callback URL** 登記 `https://shop.example.com/api/auth/line-consent/callback`。LIFF Endpoint URL 仍使用 `https://shop.example.com/`。未設定 Channel Secret 時，網站使用原本的 LIFF 登入。請勿把 `.env` 或 Channel Secret 上傳到 Git。
 
 LIFF 參考文件 [LINE Developers](https://developers.line.biz/en/docs/liff/developing-liff-apps/)。
 
@@ -144,4 +146,3 @@ SMTP_STARTTLS=true
 照片來自 Unsplash。 [花束](https://images.unsplash.com/photo-1563241527-3004b7be0ffd) · [花草](https://images.unsplash.com/photo-1457089328109-e5d9bd499191) · [商品照](https://images.unsplash.com/photo-1578500494198-246f612d3b3d) · [珠寶](https://images.unsplash.com/photo-1535632066927-ab7c9ab60908) · [橫幅](https://images.unsplash.com/photo-1487530811176-3780de880c2d)
 
 陶藝範例照片來自 Unsplash。 [陶杯](https://images.unsplash.com/photo-1610701596007-11502861dcfa) · [陶盤](https://images.unsplash.com/photo-1578749556568-bc2c40e68b61) · [花器](https://images.unsplash.com/photo-1490312278390-ab64016e0aa9)
-# testshop

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('帳號資料', ~{::section})}">
+<section class="panel login">
+  <h1>帳號資料</h1>
+  <p th:text="${user['name']}"></p>
+  <p th:switch="${user['role']}"><span th:case="'platform'">第三方平台</span><span th:case="'merchant'">店家管理員</span><span th:case="*">顧客</span></p>
+  <label th:unless="${lineId.isEmpty()}">LINE 使用者 ID
+    <input readonly th:value="${lineId}">
+  </label>
+  <p th:if="${lineId.isEmpty()}">目前使用本機帳號登入。</p>
+  <a th:href="@{/}">返回首頁</a>
+</section>
+</html>

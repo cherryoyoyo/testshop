@@ -85,3 +85,12 @@ CREATE TABLE IF NOT EXISTS store_manager_invites (
  FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE,
  FOREIGN KEY (inviter_id) REFERENCES accounts(id) ON DELETE CASCADE
 ) CHARACTER SET utf8mb4;
+
+CREATE TABLE IF NOT EXISTS store_manager_invite_requests (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ token CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ account_id BIGINT NOT NULL,
+ UNIQUE (token, account_id),
+ FOREIGN KEY (token) REFERENCES store_manager_invites(token) ON DELETE CASCADE,
+ FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+) CHARACTER SET utf8mb4;

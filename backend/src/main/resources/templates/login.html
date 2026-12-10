@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('登入', ~{::section})}">
+<section class="login panel">
+  <h1 id="login-title">登入 SimpleShop</h1>
+  <div class="actions">
+    <button type="button" id="line-login">使用 LINE 登入</button>
+    <a id="skip-invite" href="/" hidden>返回商店</a>
+  </div>
+  <form id="password-login" method="post">
+    <fieldset th:if="${config['demo']}">
+      <legend>測試帳號</legend>
+      <button type="button" class="secondary" data-demo="customer">顧客</button>
+      <button type="button" class="secondary" data-demo="merchant">店家</button>
+      <button type="button" class="secondary" data-demo="platform">第三方</button>
+    </fieldset>
+    <label>帳號<input name="account" type="text" autocomplete="username" required></label>
+    <label>密碼<input name="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit" class="secondary">帳號密碼登入</button>
+  </form>
+</section>
+</html>

@@ -12,6 +12,7 @@ import StoreMembers from './StoreMembers.vue'
 import PlatformAdmins from './PlatformAdmins.vue'
 import ProductPhoto from './ProductPhoto.vue'
 
+const props = defineProps({lineConsentResult:String})
 const route = useRoute()
 const router = useRouter()
 const stores = ref([])
@@ -179,14 +180,26 @@ function goLogin() {
   loginReturn.value = route.fullPath
   return router.push({name:'login'})
 }
-async function landing() {
+async function landing({fromLine = false, invitedStore} = {}) {
   const target = loginReturn.value || sessionStorage.getItem('earth-login-return')
   loginReturn.value = ''
   sessionStorage.removeItem('earth-login-return')
   if (user.value.role === 'platform') return router.replace({name:'home'})
-  if (user.value.role === 'customer' && target?.startsWith('/s/')) return router.replace(target)
+
   const first = visibleStores.value[0]
-  if (first) return router.replace({ name:'catalog', params:{slug:first.slug} })
+  if (user.value.role === 'merchant' && fromLine && first) {
+    const shop = visibleStores.value.find(item => item.slug === invitedStore) || first
+    return router.replace({name:'manage', params:{slug:shop.slug}})
+  }
+  if (user.value.role === 'customer' && target?.startsWith('/s/')) {
+    const destination = router.resolve(target)
+    const shoppingPages = ['catalog', 'product', 'cart', 'orders']
+    if (shoppingPages.includes(destination.name)
+      && visibleStores.value.some(item => item.slug === destination.params.slug)) {
+      return router.replace(destination.fullPath)
+    }
+  }
+  if (first) return router.replace({name:'catalog', params:{slug:first.slug}})
   return router.replace({name:'home'})
 }
 async function auth(action) {
@@ -221,35 +234,53 @@ async function initLiff() {
 }
 async function lineLogin() {
   return auth(async () => {
+    if (config.value.lineConsent) {
+      if (location.origin !== new URL(config.value.inviteBaseUrl).origin) {
+        throw new Error('請用 PUBLIC_URL 設定的 HTTPS 網址開啟網站，再使用 LINE 登入。')
+      }
+      sessionStorage.setItem('earth-login-return', loginReturn.value)
+      const {url} = await api('/auth/line-consent', 'POST')
+      location.assign(url)
+      return
+    }
     if (!config.value.liffId) throw new Error('請先設定 LINE_CHANNEL_ID 與 LINE_LIFF_ID，再重啟後端。')
     const line = await initLiff()
     if (!line.isLoggedIn()) {
       sessionStorage.removeItem('earth-line-logged-out')
       sessionStorage.setItem('earth-line-intent','member')
       sessionStorage.setItem('earth-login-return', loginReturn.value)
-      line.login({ redirectUri: location.origin + location.pathname })
+      line.login({ redirectUri: location.origin + '/' })
       return
     }
     const token = line.getIDToken()
     if (!token) throw new Error('LIFF 需要啟用 openid 權限')
     sessionStorage.removeItem('earth-line-intent')
     user.value = await api('/auth/line','POST',{idToken:token})
-    sessionStorage.removeItem('earth-line-logged-out')
-    if (managerInvite.value) {
-      const result = await api('/store-manager-invites/accept', 'POST', {token:managerInvite.value})
-      user.value = result.user
-      managerInvite.value = ''
-      sessionStorage.removeItem('earth-manager-invite')
-      stores.value = await api('/stores')
-      await goto('catalog', result.slug)
-      await refresh()
-      notify('已接受邀請，取得店家管理權限')
-      return
-    }
-    stores.value = await api('/stores')
-    await landing()
-    await refresh()
+    await finishLineLogin()
   })
+}
+async function finishLineLogin() {
+  sessionStorage.removeItem('earth-line-intent')
+  sessionStorage.removeItem('earth-line-logged-out')
+  let invitedStore
+  let inviteMessage
+  const token = managerInvite.value
+  if (token) {
+    managerInvite.value = ''
+    sessionStorage.removeItem('earth-manager-invite')
+    try {
+      const result = await api('/store-manager-invites/accept', 'POST', {token})
+      user.value = result.user
+      if (!result.pending) invitedStore = result.slug
+      inviteMessage = result.pending ? '已送出申請，等待平台方核准' : '已接受店家管理員邀請'
+    } catch (failure) {
+      inviteMessage = failure.message
+    }
+  }
+  stores.value = await api('/stores')
+  await landing({fromLine:true, invitedStore})
+  await refresh()
+  if (inviteMessage) notify(inviteMessage)
 }
 async function cancelManagerInvite() {
   sessionStorage.removeItem('earth-line-intent')
@@ -339,18 +370,27 @@ onMounted(async () => {
     managerInvite.value = sessionStorage.getItem('earth-manager-invite') || ''
     ;[config.value, user.value] = await Promise.all([api('/config'),api('/auth/me')])
     sessionReady.value = true
-    if (managerInvite.value) {
+    if (props.lineConsentResult === 'ok' && signedIn.value) {
+      if (managerInvite.value) await router.replace({name:'login'})
+      await auth(finishLineLogin)
+    } else if (props.lineConsentResult) {
       await router.replace({name:'login'})
-      if (sessionStorage.getItem('earth-line-intent')) await lineLogin()
+      authError.value = {
+        cancelled:'已取消 LINE 授權，可以再試一次。',
+        expired:'LINE 登入已逾時，請重新按「使用 LINE 登入」。',
+      }[props.lineConsentResult] || 'LINE 登入驗證失敗，請確認 Callback URL 與 Channel Secret 後重試。'
+    } else if (managerInvite.value) {
+      await router.replace({name:'login'})
+      if (!config.value.lineConsent && sessionStorage.getItem('earth-line-intent')) await lineLogin()
     } else if (signedIn.value) {
       stores.value = await api('/stores')
       if (route.name === 'login' || (route.name === 'home' && user.value.role !== 'platform')) await landing()
       await refresh()
     } else {
       if (route.fullPath.startsWith('/s/')) loginReturn.value = route.fullPath
-      await router.replace({name:'login'})
-      if (config.value.liffId && sessionStorage.getItem('earth-line-intent')
+      if (!config.value.lineConsent && config.value.liffId && sessionStorage.getItem('earth-line-intent')
         && !sessionStorage.getItem('earth-line-logged-out')) await lineLogin()
+      if (!signedIn.value) await router.replace({name:'login'})
     }
   } catch (failure) {
     if (signedIn.value) error.value = failure.message
@@ -412,7 +452,7 @@ onUnmounted(() => {
     <template v-else>
       <section v-if="showLogin" class="panel stack login-panel">
         <h1>{{ managerInvite ? '接受店家管理員邀請' : '登入 SimpleShop 簡單購' }}</h1>
-        <p v-if="managerInvite">請使用受邀的 LINE 帳號登入。</p>
+        <p v-if="managerInvite">使用你的 LINE 帳號登入，提交管理員申請。</p>
         <fieldset v-if="config.demo && !managerInvite" class="demo-accounts">
           <legend>測試帳號</legend>
           <div class="demo-account-buttons">
@@ -426,7 +466,7 @@ onUnmounted(() => {
           <button class="primary" :disabled="busy">登入</button>
         </form>
         <div class="line-platform-login">
-          <button class="secondary" :disabled="busy" @click="lineLogin">{{ managerInvite ? '使用 LINE 登入並接受邀請' : '使用 LINE 登入' }}</button>
+          <button class="secondary" :disabled="busy" @click="lineLogin">{{ managerInvite ? '使用 LINE 登入繼續' : '使用 LINE 登入' }}</button>
           <button v-if="managerInvite" class="text" :disabled="busy" @click="auth(cancelManagerInvite)">取消邀請流程</button>
         </div>
         <p v-if="authError" class="error" role="alert">{{ authError }}</p>
@@ -436,7 +476,7 @@ onUnmounted(() => {
         <div class="page-heading">
           <div><p class="eyebrow">EASYSHOP</p><h1>{{ user.role === 'platform' ? '商店總覽' : '商店' }}</h1></div>
           <div v-if="user.role === 'platform'" class="actions">
-            <button class="secondary" :disabled="!visibleStores.length" @click="openMembers">＋ 新增管理人</button>
+            <button class="secondary" :disabled="!visibleStores.length" @click="openMembers">＋ 新增管理人員</button>
             <button v-if="user.platformOwner" class="secondary" @click="modal = 'platform-admins'">平台管理員</button>
             <button class="primary" @click="authError = ''; modal = 'store'">＋ 新增商店</button>
           </div>
@@ -515,12 +555,12 @@ onUnmounted(() => {
           <button class="text" type="button" @click="modal = ''">關閉</button>
         </div>
         <ProductEditor v-if="modal === 'product'" :store="store" @saved="savedProduct('商品已上架')" @close="modal = ''" />
-        <StoreSettings v-else-if="modal === 'settings'" :store="store" :platform="user.role === 'platform'" @notify="notify" @updated="refreshStores" />
+        <StoreSettings v-else-if="modal === 'settings'" :store="store" :platform="user.role === 'platform'" :invite-base-url="config.inviteBaseUrl" :init-liff="initLiff" @notify="notify" @updated="refreshStores" />
         <div v-else-if="modal === 'members'" class="stack">
           <label>商店<select v-model="memberStoreId" aria-label="商店">
             <option v-for="item in stores" :key="item.id" :value="item.id">{{ item.name }}</option>
           </select></label>
-          <StoreMembers v-if="memberStore" :key="memberStore.id" :store="memberStore" platform
+          <StoreMembers v-if="memberStore" :key="memberStore.id" :store="memberStore" :invite-base-url="config.inviteBaseUrl" :init-liff="initLiff" platform
             @notify="notify" @updated="refreshStores" />
         </div>
         <PlatformAdmins v-else-if="modal === 'platform-admins'" @notify="notify" />

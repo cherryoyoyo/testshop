@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { api } from './api'
 import ProductPhoto from './ProductPhoto.vue'
 import StoreMembers from './StoreMembers.vue'
-const props = defineProps({ store: Object, platform: Boolean })
+const props = defineProps({ store: Object, platform: Boolean, inviteBaseUrl: String, initLiff: Function })
 const emit = defineEmits(['notify','updated'])
 const base = '/stores/' + props.store.id
 const settings = ref(null)
@@ -62,8 +62,8 @@ function upload(event) {
       <label>銀行、銀行代碼、戶名與帳號<textarea v-model.trim="settings.bank" maxlength="500" rows="3" required></textarea></label>
       <div><button class="primary" :disabled="busy">儲存商店設定</button></div>
     </form>
-    <div><button type="button" class="secondary" :aria-expanded="showMembers" @click="showMembers = !showMembers">管理人員</button></div>
-    <StoreMembers v-if="showMembers" :store="store" :platform="platform" @notify="emit('notify',$event)" @updated="emit('updated')" />
+    <div><button type="button" class="secondary" :aria-expanded="showMembers" @click="showMembers = !showMembers">{{ platform ? '新增管理人員' : '管理人員' }}</button></div>
+    <StoreMembers v-if="showMembers" :store="store" :platform="platform" :invite-base-url="inviteBaseUrl" :init-liff="initLiff" @notify="emit('notify',$event)" @updated="emit('updated')" />
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </div>
 </template>

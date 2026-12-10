@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page('商店總覽', ~{::section})}">
+<section>
+  <div class="heading">
+    <h1 th:text="${user['role'] == 'platform' ? '商店總覽' : '商店'}">商店總覽</h1>
+    <a class="button" th:if="${user['role'] == 'platform'}" th:href="@{/app}">平台管理工作台</a>
+  </div>
+  <p th:if="${stores.isEmpty()}">目前沒有商店。</p>
+  <div class="grid">
+    <article class="panel" th:each="store : ${stores}">
+      <h2 th:text="${store['name']}"></h2>
+      <p th:text="${store['description']}"></p>
+      <div class="actions">
+        <a th:href="@{/shops/{slug}(slug=${store['slug']})}">查看商店</a>
+        <a th:if="${user['role'] == 'platform'}" th:href="@{/shops/{slug}/manage(slug=${store['slug']})}">訂單管理</a>
+      </div>
+    </article>
+  </div>
+</section>
+</html>

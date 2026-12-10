@@ -19,7 +19,7 @@ class Catalog {
     }
 
     @GetMapping("/stores")
-    Object stores(HttpServletRequest request) {
+    List<Map<String,Object>> stores(HttpServletRequest request) {
         long account = access.require(request);
         boolean platform = access.platform(account);
         var stores = platform ? db.queryForList("SELECT s.id,s.slug,s.name,s.description,b.logo,p.palette FROM stores s LEFT JOIN store_branding b ON b.store_id=s.id LEFT JOIN store_palettes p ON p.store_id=s.id ORDER BY s.id")
@@ -46,7 +46,7 @@ class Catalog {
     }
 
     @GetMapping("/stores/{store}/products")
-    Object products(@PathVariable long store, HttpServletRequest request) {
+    List<Map<String,Object>> products(@PathVariable long store, HttpServletRequest request) {
         long account = access.require(request);
         boolean manager = access.manager(account, store);
         if (!manager && Boolean.TRUE.equals(db.queryForObject(
