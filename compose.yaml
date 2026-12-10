@@ -56,7 +56,7 @@ services:
       SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
       MAIL_INTERVAL_MS: ${MAIL_INTERVAL_MS:-5000}
     volumes:
-      - photos:/data/photos
+      - "${PHOTO_HOST_DIR:-photos}:/data/photos"
     ports:
       - "127.0.0.1:${WEB_PORT:-5173}:8090"
 volumes:

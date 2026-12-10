@@ -1,0 +1,10 @@
+services:
+  backend:
+    environment:
+      MAIL_FROM: "${GMAIL_ADDRESS:?Set GMAIL_ADDRESS in .env before enabling Gmail}"
+      SPRING_MAIL_HOST: smtp.gmail.com
+      SPRING_MAIL_PORT: "587"
+      SPRING_MAIL_USERNAME: "${GMAIL_ADDRESS:?Set GMAIL_ADDRESS in .env before enabling Gmail}"
+      SPRING_MAIL_PASSWORD: "${GMAIL_APP_PASSWORD:?Set GMAIL_APP_PASSWORD in .env before enabling Gmail}"
+      SMTP_AUTH: "true"
+      SMTP_STARTTLS: "true"

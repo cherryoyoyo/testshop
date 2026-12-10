@@ -39,13 +39,51 @@ DEMO_MODE=true mvn spring-boot:run
 
 直接啟動的預設網址為 `http://localhost:8090`。Docker Compose 使用根目錄的 `.env`，預設網址為 `http://localhost:5173`。
 
+### 指定主機上的照片資料夾
+
+`PHOTO_HOST_DIR` 可填 Docker 主機上的絕對路徑。容器內仍使用 `/data/photos`，網址和資料庫裡的照片路徑照舊。留空會使用既有的 Docker `photos` volume。
+
+1. 先在 Docker 主機建立資料夾，例如 `mkdir -p "$HOME/SimpleShop/photos"`。
+2. 如果目前的店已上傳照片，在重新建立容器前，把原本的照片複製出來。下例使用現有的 Compose 專案名稱；請沿用你實際啟動時的名稱。
+
+   ```sh
+   docker compose -p jjjjkkkkkaaddd cp backend:/data/photos/. "$HOME/SimpleShop/photos/"
+   ```
+
+3. 編輯現有的 `.env`，新增或修改以下設定。Linux 伺服器也可以使用例如 `/srv/simpleshop/photos`。
+
+   ```env
+   PHOTO_HOST_DIR=/Users/你的Mac帳號/SimpleShop/photos
+   ```
+
+4. 確保 Docker 能寫入這個目錄，再用原本的專案名稱啟動。用主機端檔案管理器就能看到之後上傳的照片。示範照片仍隨 Spring Boot 打包。
+
+### 使用 Gmail 寄出轉帳通知
+
+1. 在 Google 帳號開啟兩步驟驗證，建立 [應用程式密碼](https://myaccount.google.com/apppasswords)。若帳號由公司或學校管理，是否可用取決於管理員設定。
+2. 在現有的 `.env` 填入寄信用的 Gmail，以及去掉空格的 16 碼應用程式密碼。請使用應用程式密碼，並將 `.env` 留在部署主機。
+
+   ```env
+   GMAIL_ADDRESS=yourname@gmail.com
+   GMAIL_APP_PASSWORD=
+   ```
+
+3. 啟動時同時載入 Gmail 設定檔。若你的 Compose 專案名稱不是下列範例，請換成目前正在使用的名稱。
+
+   ```sh
+   docker compose -p jjjjkkkkkaaddd -f compose.yaml -f compose.gmail.yaml up --build -d
+   ```
+
+   寄件地址就是 `GMAIL_ADDRESS`。Gmail 設定會使用 `smtp.gmail.com:587`、SMTP 驗證和 STARTTLS。只用預設的 `compose.yaml` 啟動時，會維持原本的 Mailpit 或自訂 SMTP 設定。
+4. 自己下一張測試訂單，填入可收信的 Email，再用店家帳號把狀態改為「已接單未付款」來驗證收信。
+
 ### 上架數量與商品照片
 
 測試模式下，黑皮陶藝會在新版首次啟動時補至 19 件上架商品。既有商品會保留。之後重啟也會保留你的新增及下架結果。每間商店最多同時上架 20 件商品。達上限時再次新增會顯示「已超過上架數量限制」。下架商品會釋放名額，既有商品仍可編輯。升級前已超過 20 件的商店會保留既有商品，須下架至低於 20 件才可再新增。
 
 商品照片與 Logo 支援 JPG、PNG、WebP，單張最大 20 MB。本機版的照片原檔會保存在伺服器的照片 volume。
 
-範例商品照片隨 Spring Boot 後端打包，店家上傳的照片則存入後端的 `photos` volume。瀏覽器統一透過 `/api/photos/` 載入。更新舊版時，請在原有的 Compose 專案資料夾更新程式檔並保留 `.env`，再執行 `docker compose up --build -d --remove-orphans`，以移除舊版占用網站埠的前端容器。後端會在啟動時更新既有範例商品的照片路徑。
+範例商品照片隨 Spring Boot 後端打包，店家上傳的照片預設存入 `photos` volume，也可使用 `PHOTO_HOST_DIR` 掛載主機資料夾。瀏覽器統一透過 `/api/photos/` 載入。更新舊版時，請在原有的 Compose 專案資料夾更新程式檔並保留 `.env`，再執行 `docker compose up --build -d --remove-orphans`，以移除舊版占用網站埠的前端容器。後端會在啟動時更新既有範例商品的照片路徑。
 
 登入後可在同一個瀏覽器開啟 [http://localhost:5173/api/photos/bouquet.jpg](http://localhost:5173/api/photos/bouquet.jpg) 測試照片路由。若範例照片正常，只有自己上傳的照片缺失，請檢查是否從原 Compose 專案目錄啟動並掛載了原本的 `photos` volume。若原檔已遺失，可在商品列表按「編輯商品」，上傳原照片並儲存。
 
