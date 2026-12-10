@@ -1,0 +1,68 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: earth
+      MYSQL_USER: earth
+      MYSQL_PASSWORD: ${DB_PASSWORD:-earth-local}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-earth-local-root}
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+      start_period: 15s
+  mailpit:
+    image: axllent/mailpit:v1.27.10
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    ports:
+      - "127.0.0.1:${MAIL_VIEW_PORT:-8025}:8025"
+    volumes:
+      - test_mail:/data
+  backend:
+    build: ./backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/earth?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
+      DB_USER: earth
+      DB_PASSWORD: ${DB_PASSWORD:-earth-local}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      PHOTO_DIR: /data/photos
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      LINE_CHANNEL_ID: ${LINE_CHANNEL_ID:-2013090136}
+      LINE_LIFF_ID: ${LINE_LIFF_ID:-2013090136-O5OVHGX1}
+      PLATFORM_LINE_SUB: ${PLATFORM_LINE_SUB:-}
+      PCSC_ESHOP_PARENT: ${PCSC_ESHOP_PARENT:-}
+      PCSC_ESHOP_ID: ${PCSC_ESHOP_ID:-}
+      PCSC_ESHOP_PASSWORD: ${PCSC_ESHOP_PASSWORD:-}
+      ECPAY_MERCHANT_ID: ${ECPAY_MERCHANT_ID:-}
+      ECPAY_SUBTYPE: ${ECPAY_SUBTYPE:-UNIMARTC2C}
+      ECPAY_STAGE: ${ECPAY_STAGE:-true}
+      MAIL_FROM: ${MAIL_FROM:-orders@earth-market.test}
+      SPRING_MAIL_HOST: ${SPRING_MAIL_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SPRING_MAIL_PORT:-1025}
+      SPRING_MAIL_USERNAME: ${SPRING_MAIL_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SPRING_MAIL_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      MAIL_INTERVAL_MS: ${MAIL_INTERVAL_MS:-5000}
+    volumes:
+      - photos:/data/photos
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:80"
+volumes:
+  database:
+  photos:
+  test_mail:
