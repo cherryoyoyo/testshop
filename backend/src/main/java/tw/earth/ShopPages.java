@@ -2,7 +2,9 @@ package tw.earth;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,27 +14,30 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @Controller
 class ShopPages {
+    private static final Set<String> STORE_PAGES = Set.of("manage", "orders", "cart", "settings", "members", "products");
     private final Access access;
     private final Catalog catalog;
     private final Orders orders;
     private final Integrations integrations;
+    private final PlatformAdmins platformAdmins;
+    private final StoreInvites invites;
 
-    ShopPages(Access access, Catalog catalog, Orders orders, Integrations integrations) {
+    ShopPages(Access access, Catalog catalog, Orders orders, Integrations integrations,
+              PlatformAdmins platformAdmins, StoreInvites invites) {
         this.access = access;
         this.catalog = catalog;
         this.orders = orders;
         this.integrations = integrations;
+        this.platformAdmins = platformAdmins;
+        this.invites = invites;
     }
 
-    @GetMapping({"/", "/login"})
+    @GetMapping({"/", "/login", "/app"})
     String landing(HttpServletRequest request, HttpServletResponse response, Model model) {
-        var user = access.me(request);
+        var user = prepare(request, response, model);
         if ("guest".equals(user.get("role")) || request.getParameter("lineConsent") != null
             || request.getParameter("managerInvite") != null || request.getParameter("liff.state") != null
-            || request.getParameter("code") != null) {
-            return login(request, response, model);
-        }
-        prepare(request, response, model, user);
+            || request.getParameter("code") != null) return "login";
         var stores = catalog.stores(request);
         model.addAttribute("stores", stores);
         if ("platform".equals(user.get("role")) || stores.isEmpty()) return "stores";
@@ -40,54 +45,89 @@ class ShopPages {
         return "redirect:/shops/" + slug + ("merchant".equals(user.get("role")) ? "/manage" : "");
     }
 
-    @GetMapping({"/shops/{slug}", "/shops/{slug}/manage"})
-    String shop(@PathVariable String slug, HttpServletRequest request, HttpServletResponse response, Model model) {
-        var user = access.me(request);
-        if ("guest".equals(user.get("role"))) return login(request, response, model);
-        boolean manage = request.getRequestURI().endsWith("/manage");
+    @GetMapping({"/shops/{slug}", "/shops/{slug}/{page}"})
+    String shop(@PathVariable String slug, @PathVariable(required=false) String page,
+                HttpServletRequest request, HttpServletResponse response, Model model) {
+        var user = prepare(request, response, model);
+        if ("guest".equals(user.get("role"))) return "login";
+        if (page != null && !STORE_PAGES.contains(page)) throw missing();
         var stores = catalog.stores(request);
         var store = stores.stream().filter(item -> slug.equals(item.get("slug"))).findFirst()
-            .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "找不到可存取的商店"));
+            .orElseThrow(ShopPages::missing);
         long id = access.id(store, "id");
         boolean canManage = access.manager(access.require(request), id);
-        if (manage && !canManage) return "redirect:/shops/" + slug;
-        prepare(request, response, model, user);
         model.addAttribute("stores", stores);
         model.addAttribute("store", store);
         model.addAttribute("canManage", canManage);
-        if (manage) {
-            model.addAttribute("orders", orders.list(id, true, request));
+        if (page == null || "cart".equals(page)) {
+            model.addAttribute("products", catalog.products(id, request));
+            return page == null ? "shop" : "cart";
+        }
+        if ("orders".equals(page) || "manage".equals(page)) {
+            boolean manage = "manage".equals(page);
+            if (manage && !canManage) return "redirect:/shops/" + slug;
+            model.addAttribute("manage", manage);
+            model.addAttribute("orders", orders.list(id, manage, request));
+            model.addAttribute("products", manage ? catalog.products(id, request) : List.of());
             return "manage";
         }
-        model.addAttribute("products", catalog.products(id, request));
-        return "shop";
+        access.requireManager(request, id);
+        if ("settings".equals(page)) model.addAttribute("settings", catalog.settings(id, request));
+        if ("members".equals(page)) {
+            model.addAttribute("members", catalog.members(id, request));
+            model.addAttribute("pending", "platform".equals(user.get("role")) ? invites.pending(id, request) : List.of());
+        }
+        if ("products".equals(page)) {
+            model.addAttribute("product", Map.of("name", "", "description", "", "photo", "",
+                "variants", List.of(Map.of("name", "", "price", 100, "stock", 0))));
+            return "product-editor";
+        }
+        return page;
+    }
+
+    @GetMapping("/shops/{slug}/product/{productId}")
+    String product(@PathVariable String slug, @PathVariable long productId, HttpServletRequest request,
+                   HttpServletResponse response, Model model) {
+        var user = prepare(request, response, model);
+        if ("guest".equals(user.get("role"))) return "login";
+        var store = catalog.stores(request).stream().filter(item -> slug.equals(item.get("slug"))).findFirst()
+            .orElseThrow(ShopPages::missing);
+        long id = access.id(store, "id");
+        var product = catalog.products(id, request).stream().filter(item -> access.id(item, "id") == productId)
+            .findFirst().orElseThrow(ShopPages::missing);
+        model.addAttribute("store", store);
+        model.addAttribute("product", product);
+        model.addAttribute("canManage", access.manager(access.require(request), id));
+        return "product";
+    }
+
+    @GetMapping("/platform/admins")
+    String admins(HttpServletRequest request, HttpServletResponse response, Model model) {
+        var user = prepare(request, response, model);
+        if ("guest".equals(user.get("role"))) return "login";
+        model.addAttribute("admins", platformAdmins.list(request));
+        return "admins";
     }
 
     @GetMapping("/account")
     String account(HttpServletRequest request, HttpServletResponse response, Model model) {
-        var user = access.me(request);
-        if ("guest".equals(user.get("role"))) return login(request, response, model);
-        prepare(request, response, model, user);
+        var user = prepare(request, response, model);
+        if ("guest".equals(user.get("role"))) return "login";
         model.addAttribute("lineId", integrations.lineId(request).get("lineId"));
         return "account";
     }
 
-    @GetMapping("/app")
-    String workspace(HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store");
-        return "forward:/workspace/index.html";
-    }
-
-    private String login(HttpServletRequest request, HttpServletResponse response, Model model) {
-        prepare(request, response, model, access.me(request));
-        return "login";
-    }
-
-    private void prepare(HttpServletRequest request, HttpServletResponse response, Model model, Map<String,Object> user) {
+    private Map<String,Object> prepare(HttpServletRequest request, HttpServletResponse response, Model model) {
         response.setHeader("Cache-Control", "private, no-store");
         response.setHeader("Referrer-Policy", "same-origin");
+        var user = access.me(request);
         model.addAttribute("user", user);
         model.addAttribute("config", integrations.config());
         model.addAttribute("consentResult", request.getParameter("lineConsent"));
+        return user;
+    }
+
+    private static ResponseStatusException missing() {
+        return new ResponseStatusException(NOT_FOUND, "找不到可存取的頁面");
     }
 }

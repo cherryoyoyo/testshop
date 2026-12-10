@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org">
+<div th:fragment="contact(order)" class="fields">
+  <label>姓名<input name="recipient" th:value="${order == null ? null : order['recipient']}" maxlength="100" required autocomplete="name"></label>
+  <label>電話<input name="phone" th:value="${order == null ? null : order['phone']}" type="tel" maxlength="32" required autocomplete="tel"></label>
+  <label>Email<input name="email" th:value="${order == null ? null : order['email']}" type="email" maxlength="254" required autocomplete="email"></label>
+  <label>7-ELEVEN 門市代碼<input name="pickupCode" th:value="${order == null ? null : order['pickup_code']}" maxlength="32" required></label>
+  <label>門市名稱<input name="pickupName" th:value="${order == null ? null : order['pickup_name']}" maxlength="100" required></label>
+  <label>門市地址<input name="pickupAddress" th:value="${order == null ? null : order['pickup_address']}" maxlength="250" required></label>
+</div>
+<nav th:fragment="shopNav" th:if="${canManage}" class="actions shop-nav" aria-label="店家設定">
+  <a class="secondary" th:href="@{/shops/{slug}/settings(slug=${store['slug']})}">商店設定</a>
+  <a class="secondary" th:href="@{/shops/{slug}/members(slug=${store['slug']})}">管理人員</a>
+</nav>
+<form th:fragment="productEditor(item)" class="panel stack" data-product-editor method="post" th:data-id="${item['id']}" th:data-revision="${item['revision']}">
+  <h2 th:text="${item['id'] == null ? '新增商品' : '編輯商品'}"></h2>
+  <label>商品照片<input type="file" data-photo accept="image/jpeg,image/png,image/webp"></label>
+  <input type="hidden" name="photo" th:value="${item['photo']}">
+  <img class="preview" data-preview th:src="${item['photo'].isEmpty() ? null : item['photo']}" alt="商品照片預覽" th:hidden="${item['photo'].isEmpty()}">
+  <label>商品名稱<input name="name" th:value="${item['name']}" maxlength="120" required></label>
+  <label>商品介紹<textarea name="description" th:text="${item['description']}" maxlength="5000" rows="3" required></textarea></label>
+  <div data-variants>
+    <fieldset class="variant-editor stack" th:each="variant : ${item['variants']}" th:data-id="${variant['id']}">
+      <legend>商品款式</legend>
+      <label>名稱<input name="variantName" th:value="${variant['name']}" maxlength="100" required></label>
+      <label>價格（NT$）<input name="price" type="number" min="1" max="1000000" th:value="${variant['price']}" required></label>
+      <label>庫存<input name="stock" type="number" min="0" max="1000000" th:value="${variant['stock']}" required></label>
+      <button type="button" class="secondary" data-remove-row>移除款式</button>
+    </fieldset>
+  </div>
+  <template data-variant-template>
+    <fieldset>
+      <legend>商品款式</legend>
+      <label>名稱<input name="variantName" maxlength="100" required></label>
+      <label>價格（NT$）<input name="price" type="number" min="1" max="1000000" value="100" required></label>
+      <label>庫存<input name="stock" type="number" min="0" max="1000000" value="0" required></label>
+      <button type="button" class="secondary" data-remove-row>移除款式</button>
+    </fieldset>
+  </template>
+  <div class="actions">
+    <button type="button" class="secondary" data-add-variant>新增款式</button>
+    <button type="submit">儲存商品</button>
+    <button type="button" class="secondary" data-unlist th:if="${item['id'] != null}">下架商品</button>
+  </div>
+</form>
+      <form method="post" th:fragment="buy(product)" data-add-cart th:data-product="${product['id']}" th:data-name="${product['name']}" th:data-photo-url="${product['photo']}">
+        <label>款式<select name="variantId" required>
+          <option th:each="item : ${product['variants']}" th:value="${item['id']}" th:data-price="${item['price']}" th:data-name="${item['name']}"
+                  th:disabled="${item['available'] != true and item['available'] != 1}" th:text="${item['name'] + ' · NT$ ' + item['price'] + ((item['available'] == true or item['available'] == 1) ? '' : '（售完）')}"></option>
+        </select></label>
+        <label>數量<input type="number" name="quantity" value="1" min="1" max="99" required></label>
+        <button class="primary">加入購物車</button>
+      </form>
+</html>

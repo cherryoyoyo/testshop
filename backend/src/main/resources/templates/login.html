@@ -1,22 +1,26 @@
 <!doctype html>
 <html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: page('登入', ~{::section})}">
-<section class="login panel">
-  <h1 id="login-title">登入 SimpleShop</h1>
-  <div class="actions">
-    <button type="button" id="line-login">使用 LINE 登入</button>
-    <a id="skip-invite" href="/" hidden>返回商店</a>
-  </div>
-  <form id="password-login" method="post">
+<section class="panel stack login-panel">
+  <h1 id="login-title">登入 SimpleShop 簡單購</h1>
+  <form id="password-login" method="post" class="stack">
     <fieldset th:if="${config['demo']}">
       <legend>測試帳號</legend>
+      <div class="demo-account-buttons">
       <button type="button" class="secondary" data-demo="customer">顧客</button>
-      <button type="button" class="secondary" data-demo="merchant">店家</button>
+      <button type="button" class="secondary" data-demo="merchant">hanna花藝</button>
+      <button type="button" class="secondary" data-demo="ceramics">黑皮陶藝</button>
+      <button type="button" class="secondary" data-demo="newshop">新店家</button>
       <button type="button" class="secondary" data-demo="platform">第三方</button>
+      </div>
     </fieldset>
     <label>帳號<input name="account" type="text" autocomplete="username" required></label>
     <label>密碼<input name="password" type="password" autocomplete="current-password" required></label>
-    <button type="submit" class="secondary">帳號密碼登入</button>
+    <button type="submit" class="primary" aria-label="帳號密碼登入">登入</button>
   </form>
+  <div class="line-platform-login">
+    <button type="button" id="line-login" class="secondary">使用 LINE 登入</button>
+    <a id="skip-invite" class="text" href="/" hidden>返回商店</a>
+  </div>
 </section>
 </html>

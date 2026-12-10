@@ -1,6 +1,6 @@
 # EasyShop｜SimpleShop 簡單購
 
-多店商城原始碼。Spring Boot 3 / Java 21 使用 Thymeleaf 呈現登入、帳號資料、商店總覽、商品列表和訂單管理入口。結帳、商品編輯、店家設定與邀請使用原有 Vue 互動工作台（`/app`）。Spring Boot 同時提供工作台的靜態資源與 API；Nginx 將整站代理到 Spring Boot。資料庫沿用 MySQL 8.4。
+多店商城原始碼。Spring Boot 3 / Java 21 搭配 Thymeleaf 呈現所有頁面，並以原生 JavaScript 處理購物車、LINE SDK 和表單互動。所有網站資源都由 `backend/` 提供。資料庫為 MySQL 8.4，測試信件由 Mailpit 收取。
 
 ## 本機啟動
 
@@ -26,20 +26,14 @@
 
 ### 個別在本機開發
 
-使用 Java 21、Maven 3.9、Node.js 22 與 MySQL 8.4。先建立 `earth` 資料庫及具表格讀寫與建表權限的 `earth` 使用者，並依實際資料庫設定 `DB_URL`、`DB_USER`、`DB_PASSWORD`。本機預設資料庫連線為 `localhost:3306/earth`，帳號 `earth`，密碼 `earth-local`。後端啟動時會執行 `schema.sql`。
+使用 Java 21、Maven 3.9 與 MySQL 8.4。建立 `earth` 資料庫後，依環境設定 `DB_URL`、`DB_USER`、`DB_PASSWORD`。後端啟動時會執行 `schema.sql`。
 
 ```sh
-# 第一個終端機
 cd backend
 DEMO_MODE=true mvn spring-boot:run
-
-# 第二個終端機
-cd frontend
-npm ci
-npm run dev
 ```
 
-Windows PowerShell 可先執行 `$env:DEMO_MODE = 'true'`，再執行 Maven 指令。後端預設埠為 8090，前端 Vite 預設埠為 5173。直接啟動後端時，整合設定使用終端機環境變數。Compose 使用專案根目錄的 `.env`。
+直接啟動的預設網址為 `http://localhost:8090`。Docker Compose 使用根目錄的 `.env`，預設網址為 `http://localhost:5173`。
 
 ### 上架數量與商品照片
 
@@ -47,7 +41,7 @@ Windows PowerShell 可先執行 `$env:DEMO_MODE = 'true'`，再執行 Maven 指�
 
 商品照片與 Logo 支援 JPG、PNG、WebP，單張最大 20 MB。本機版的照片原檔會保存在伺服器的照片 volume。
 
-範例商品照片隨 Spring Boot 後端打包，店家上傳的照片則存入後端的 `photos` volume。瀏覽器統一透過 `/api/photos/` 載入。更新舊版時，請在原有的 Compose 專案資料夾更新程式檔後執行 `docker compose up --build -d`。後端會在啟動時更新既有範例商品的照片路徑。
+範例商品照片隨 Spring Boot 後端打包，店家上傳的照片則存入後端的 `photos` volume。瀏覽器統一透過 `/api/photos/` 載入。更新舊版時，請在原有的 Compose 專案資料夾更新程式檔並保留 `.env`，再執行 `docker compose up --build -d --remove-orphans`，以移除舊版占用網站埠的前端容器。後端會在啟動時更新既有範例商品的照片路徑。
 
 登入後可在同一個瀏覽器開啟 [http://localhost:5173/api/photos/bouquet.jpg](http://localhost:5173/api/photos/bouquet.jpg) 測試照片路由。若範例照片正常，只有自己上傳的照片缺失，請檢查是否從原 Compose 專案目錄啟動並掛載了原本的 `photos` volume。若原檔已遺失，可在商品列表按「編輯商品」，上傳原照片並儲存。
 
@@ -75,8 +69,8 @@ docker compose ps
 
 ## 測試一次完整訂單
 
-1. 客戶在商品列表選款式與數量，點「加入購物車」。加入後會提示成功並恢復預設值。從商品名稱或照片進商品頁也可加入購物車。
-2. 在購物車填姓名、電話、Email，點「選擇 7-ELEVEN 取貨門市」，選縣市和分店。也可手填門市。送出後在「我的訂單」看見「已下單」。
+1. 客戶在商品列表點進商品，選款式與數量，點「加入購物車」。加入後會提示成功。
+2. 在購物車填姓名、電話、Email，點「選擇 7-ELEVEN 取貨門市」，選擇分店。也可手填門市。送出後在「我的訂單」看見「已下單」。
 3. 店家登入後到「訂單管理」，在下拉選單改為「已接單未付款」。客戶重新整理後可看到狀態與匯款資訊。系統自動寄出轉帳通知。預設到 [本機 Mailpit 收件匣](http://localhost:8025) 看信。
 4. 店家確認收到轉帳後改成「已付款・處理備貨中」。客戶介面顯示「已付款待出貨」。
 5. 店家手動改「已出貨」，雙方查詢會看到一致狀態。確認客戶取貨後，店家改「已完成訂單」。
@@ -91,8 +85,8 @@ docker compose ps
 2. 將網站透過可由 LINE 手機開啟的 HTTPS 網址提供服務，LIFF Endpoint URL 設為網站根網址，例如 `https://shop.example.com/`。在 `.env` 設定 `LINE_CHANNEL_ID`、`LINE_LIFF_ID`、`PUBLIC_URL`，HTTPS 啟用 `COOKIE_SECURE=true`，重新啟動 Compose。對外測試請使用自己的資料庫和帳號。
 3. 用自己的 LINE 打開 `https://liff.line.me/<你的 LIFF ID>`，然後在網站登入頁按「使用 LINE 登入」。後端向 LINE 驗證 ID token，首次驗證成功會建立客戶帳號。客戶預設進第一家商店，也可切換商店。
 4. 點右上角名稱，在「帳號資料」複製 **LINE 使用者 ID**（由 LINE 簽發的 `sub`，通常是 `U` 開頭）。這個值需在你的 LINE 完成登入後取得。LINE 個人設定中的公開搜尋 ID 可供加好友，帳號權限則以經驗證的 `sub` 判定。
-5. 要讓 LINE 帳號成為某店管理人，平台在首頁進入「平台管理工作台」，點「新增管理人員」並選商店，或由店家在「商店設定 → 管理人員」加入。輸入相同 LINE Provider 的 U 開頭 33 字元使用者 ID。
-6. 你的平台主帳號由 `PLATFORM_LINE_SUB` 指定。用同一個「使用 LINE 登入」入口登入後，平台管理工作台會顯示「平台管理員」。在這裡填另一位使用者的 U 開頭 LINE 使用者 ID，即可授權對方管理所有商店。對方從同一個 LIFF 登出再登入，就會進入平台。這個入口的授權或撤銷只開放給平台主帳號；本機第三方測試帳號可操作平台功能。
+5. 要讓 LINE 帳號成為某店管理人，平台從「商店總覽」找到指定商店，點「新增管理人員」，或由店家在「商店設定 → 管理人員」加入。輸入相同 LINE Provider 的 U 開頭 33 字元使用者 ID。
+6. 你的平台主帳號由 `PLATFORM_LINE_SUB` 指定。用同一個「使用 LINE 登入」入口登入後，商店總覽會顯示「平台管理員」。在這裡填另一位使用者的 U 開頭 LINE 使用者 ID，即可授權對方管理所有商店。對方從同一個 LIFF 登出再登入，就會進入平台。這個入口的授權或撤銷只開放給平台主帳號；本機第三方測試帳號可操作平台功能。
 
 有需要每次顯示 LINE 同意頁時，在同一份 `.env` 設定 `LINE_CHANNEL_SECRET` 和 HTTPS `PUBLIC_URL`。到同一個 LINE Login channel 的 **LINE Login → Callback URL** 登記 `https://shop.example.com/api/auth/line-consent/callback`。LIFF Endpoint URL 仍使用 `https://shop.example.com/`。未設定 Channel Secret 時，網站使用原本的 LIFF 登入。請勿把 `.env` 或 Channel Secret 上傳到 Git。
 

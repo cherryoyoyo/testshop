@@ -2,23 +2,56 @@
 <html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: page(${store['name']}, ~{::section})}">
 <section>
-  <div class="heading">
-    <div><h1 th:text="${store['name']}"></h1><p th:text="${store['description']}"></p></div>
-    <div class="actions">
-      <a class="button" th:href="${'/app#/s/' + store['slug'] + '/cart'}">購物車</a>
-      <a th:href="${'/app#/s/' + store['slug'] + '/orders'}">我的訂單</a>
-      <a th:if="${canManage}" th:href="@{/shops/{slug}/manage(slug=${store['slug']})}">訂單管理</a>
+  <div class="store-hero" data-carousel aria-label="主圖商品輪播">
+    <div class="store-hero-copy">
+      <h1 th:text="${store['name']}"></h1>
+      <p th:text="${store['description']}"></p>
+      <a th:unless="${products.isEmpty()}" class="featured-product" data-featured-link
+         th:href="@{/shops/{slug}/product/{id}(slug=${store['slug']},id=${products[0]['id']})}">
+        <span data-featured-name th:text="${products[0]['name']}"></span><span aria-hidden="true">→</span>
+      </a>
+    </div>
+    <a class="store-hero-media" th:each="item, slide : ${products}" data-slide-item th:hidden="${slide.index != 0}"
+       th:data-name="${item['name']}" th:aria-label="${item['name']}"
+       th:href="@{/shops/{slug}/product/{id}(slug=${store['slug']},id=${item['id']})}">
+      <img th:src="${item['photo']}" th:alt="${item['name']}" th:loading="${slide.index == 0 ? 'eager' : 'lazy'}">
+    </a>
+    <div class="carousel-controls" th:if="${products.size() > 1}">
+      <button type="button" data-slide="-1" aria-label="上一張商品圖">‹</button>
+      <span data-slide-count aria-live="off" th:text="${'1 / ' + products.size()}"></span>
+      <button type="button" data-slide="1" aria-label="下一張商品圖">›</button>
+      <button type="button" class="carousel-pause" data-slide-pause>暫停</button>
     </div>
   </div>
-  <nav class="actions" th:if="${stores.size() > 1}" aria-label="切換商店">
-    <a th:each="other : ${stores}" th:href="@{/shops/{slug}(slug=${other['slug']})}" th:text="${other['name']}"></a>
-  </nav>
-  <p th:if="${products.isEmpty()}">目前沒有上架商品。</p>
-  <div class="grid">
-    <article class="panel product" th:each="item : ${products}">
-      <img th:if="${item['photo'] != null and !item['photo'].isBlank()}" th:src="${item['photo']}" alt="" loading="lazy">
-      <h2><a th:href="${'/app#/s/' + store['slug'] + '/product/' + item['id']}" th:text="${item['name']}"></a></h2>
-      <p th:text="${item['description']}"></p>
+  <div class="section-heading catalog-heading">
+    <div><h2>商品選物</h2>
+      <p th:text="${canManage ? '已上架 ' + products.size() + ' / 20 件' : products.size() + ' 件商品'}"></p>
+    </div>
+    <div class="actions">
+      <select th:if="${stores.size() > 1}" data-shop-switch aria-label="切換商店">
+        <option th:each="other : ${stores}" th:value="@{/shops/{slug}(slug=${other['slug']})}"
+                th:text="${other['name']}" th:selected="${other['slug'] == store['slug']}"></option>
+      </select>
+      <th:block th:if="${canManage}">
+        <a class="secondary" th:href="@{/shops/{slug}/settings(slug=${store['slug']})}">商店設定</a>
+        <a class="secondary" th:href="@{/shops/{slug}/members(slug=${store['slug']})}">管理人員</a>
+        <a class="primary" th:href="@{/shops/{slug}/products(slug=${store['slug']})}">＋ 新增商品</a>
+      </th:block>
+    </div>
+  </div>
+  <p class="panel empty" th:if="${products.isEmpty()}">目前沒有上架商品。</p>
+  <div class="product-grid">
+    <article class="product-card" th:each="item : ${products}">
+      <a class="photo-link" th:if="${item['photo'] != null and !item['photo'].isBlank()}"
+         th:href="@{/shops/{slug}/product/{id}(slug=${store['slug']},id=${item['id']})}" th:aria-label="${item['name']}">
+        <img class="product-photo" th:src="${item['photo']}" alt="" loading="lazy">
+      </a>
+      <div class="product-content">
+        <h3><a th:href="@{/shops/{slug}/product/{id}(slug=${store['slug']},id=${item['id']})}" th:text="${item['name']}"></a></h3>
+        <p class="description" th:text="${item['description']}"></p>
+        <p class="price" th:text="${'NT$ ' + item['variants'][0]['price']}" th:unless="${item['variants'].isEmpty()}"></p>
+        <form th:replace="~{fields :: buy(${item})}"></form>
+      </div>
     </article>
   </div>
 </section>

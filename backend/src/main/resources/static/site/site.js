@@ -8,25 +8,30 @@ const intentKey = 'earth-line-intent'
 const noticeKey = 'simpleshop-site-notice'
 let liffReady
 
-function message(text) {
+export function message(text) {
   status.textContent = text
   status.hidden = !text
 }
 
-async function post(path, body) {
+export async function request(path, method = 'GET', body) {
   const headers = {'X-Earth-Request':'1'}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const response = await fetch('/api' + path, {
-    method:'POST', headers, body:body === undefined ? undefined : JSON.stringify(body),
-  })
+  if (body !== undefined && !(body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify(body)
+  }
+  const response = await fetch('/api' + path, {method, headers, body})
   if (!response.ok) {
     const details = await response.json().catch(() => ({}))
-    throw new Error(details.message || '目前無法完成操作，請稍後再試。')
+    throw new Error(details.message || (response.status === 413 ? '照片最大為 20 MB' : '目前無法完成操作，請稍後再試。'))
   }
   return response.headers.get('Content-Type')?.includes('application/json') ? response.json() : undefined
 }
 
-async function run(button, action) {
+function post(path, body) {
+  return request(path, 'POST', body)
+}
+
+export async function run(button, action) {
   if (button.disabled) return
   button.disabled = true
   message('')
@@ -35,7 +40,7 @@ async function run(button, action) {
   finally { button.disabled = false }
 }
 
-function loadLiff() {
+export function loadLiff() {
   if (!liffReady) {
     liffReady = (async () => {
       if (!config.liffId) throw new Error('後端尚未設定 LINE LIFF ID。')
@@ -139,6 +144,7 @@ if (lineButton) {
   })
   const demos = {
     customer:['customer','Customer123!'], merchant:['merchant','Merchant123!'], platform:['platform','Platform123!'],
+    ceramics:['ceramics','Ceramics123!'], newshop:['newshop','Newshop123!'],
   }
   passwordForm.querySelectorAll('[data-demo]').forEach(button => {
     button.addEventListener('click', () => {
@@ -148,6 +154,10 @@ if (lineButton) {
     })
   })
   const result = config.consentResult
+  if (query.has('error') && query.has('state')) {
+    sessionStorage.removeItem(intentKey)
+    message('LINE 授權沒有完成，可以重新登入。')
+  }
   if (result === 'ok' && config.role !== 'guest') {
     void run(lineButton, afterLogin)
   } else if (result) {

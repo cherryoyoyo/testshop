@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('管理人員', ~{::section})}">
+<section>
+  <h1>管理人員</h1>
+  <nav th:replace="~{fields :: shopNav}"></nav>
+  <div th:if="${user['role'] == 'platform'}" class="panel">
+    <h2>新增管理人員</h2>
+    <p>選 LINE 好友發送邀請。對方登入後，在這裡核准。</p>
+    <div class="actions">
+      <button type="button" data-invite="share">選 LINE 好友並發送邀請</button>
+      <button type="button" class="secondary" data-invite="copy">只產生邀請連結</button>
+    </div>
+    <div id="invite-result" hidden>
+      <label>邀請連結<input readonly id="invite-link"></label>
+      <div class="actions"><button type="button" class="secondary" id="copy-invite">複製連結</button><a id="share-invite">分享到 LINE</a></div>
+    </div>
+    <h3>待核准</h3>
+    <p th:if="${pending.isEmpty()}">目前沒有待核准的申請。</p>
+    <ul><li th:each="person : ${pending}">
+      <span th:text="${person['name']}"></span>
+      <button type="button" th:data-action="${'/stores/' + store['id'] + '/manager-invites/requests/' + person['id'] + '/approve'}"
+              data-method="POST" data-confirm="確定核准這個帳號？">核准</button>
+    </li></ul>
+    <a th:href="@{/shops/{slug}/members(slug=${store['slug']})}">更新待核准名單</a>
+  </div>
+  <details class="panel">
+    <summary>使用 LINE 使用者 ID 直接授權</summary>
+    <form method="post" th:data-api="${'/stores/' + store['id'] + '/members'}">
+      <label>LINE 使用者 ID<input name="lineSub" pattern="U[0-9a-fA-F]{32}" maxlength="33" required></label>
+      <button>直接新增管理人</button>
+    </form>
+  </details>
+  <details class="panel" th:if="${user['role'] == 'platform'}">
+    <summary>以本機帳號授權</summary>
+    <form method="post" th:data-api="${'/stores/' + store['id'] + '/members'}">
+      <label>帳號<input name="username" maxlength="100" required></label>
+      <label>新帳號顯示名稱<input name="name" maxlength="100"></label>
+      <label>新帳號密碼<input name="password" type="password" autocomplete="new-password"></label>
+      <button>加入本機帳號</button>
+    </form>
+  </details>
+  <div class="panel">
+    <h2>現有管理人員</h2>
+    <p th:if="${members.isEmpty()}">目前沒有指定店家管理人。</p>
+    <ul><li th:each="person : ${members}">
+      <span th:text="${person['name']}"></span>
+      <button th:if="${user['role'] == 'platform'}" type="button" th:data-action="${'/stores/' + store['id'] + '/members/' + person['id']}"
+              data-method="DELETE" data-confirm="確定移除管理權限？">移除</button>
+    </li></ul>
+  </div>
+</section>
+</html>

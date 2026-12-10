@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('商店設定', ~{::section})}">
+<section>
+  <h1>商店設定</h1>
+  <nav th:replace="~{fields :: shopNav}"></nav>
+  <form class="panel" method="post" th:data-api="${'/stores/' + store['id'] + '/settings'}" data-method="PUT">
+    <label>店家名稱<input name="name" th:value="${settings['name']}" maxlength="100" required></label>
+    <label>網站配色<select name="palette">
+      <option value="earth" th:selected="${store['palette'] == 'earth'}">大地米色</option>
+      <option value="ocean" th:selected="${store['palette'] == 'ocean' or (store['palette'] == null and store['slug'] == 'jewelry')}">藍色白色</option>
+      <option value="citrus" th:selected="${store['palette'] == 'citrus'}">活潑黃綠白</option>
+    </select></label>
+    <label>店家介紹<textarea name="description" th:text="${settings['description']}" maxlength="400" required></textarea></label>
+    <label>店家 Logo<input type="file" data-photo accept="image/jpeg,image/png,image/webp"></label>
+    <input type="hidden" name="logo" th:value="${settings['logo']}">
+    <img class="preview" data-preview th:src="${settings['logo']}" th:hidden="${settings['logo'] == null}" alt="Logo 預覽">
+    <button type="button" class="secondary" data-remove-photo>移除 Logo</button>
+    <label>銀行、銀行代碼、戶名與帳號<textarea name="bank" th:text="${settings['bank']}" maxlength="500" required></textarea></label>
+    <div class="actions"><button>儲存商店設定</button><a class="button" th:href="@{/shops/{slug}/members(slug=${store['slug']})}">新增管理人員</a></div>
+  </form>
+</section>
+</html>

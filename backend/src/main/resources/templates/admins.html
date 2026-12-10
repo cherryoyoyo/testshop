@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('平台管理員', ~{::section})}">
+<section class="panel">
+  <h1>平台管理員</h1>
+  <form data-api="/platform/admins" method="post">
+    <label>LINE 使用者 ID<input name="lineSub" pattern="U[0-9a-fA-F]{32}" maxlength="33" required></label>
+    <button>授予平台管理權限</button>
+  </form>
+  <ul><li th:each="person : ${admins}">
+    <span th:text="${(person['name'] ?: '尚未登入') + ' · ' + person['line_sub']}"></span>
+    <button type="button" th:data-action="${'/platform/admins/' + person['line_sub']}" data-method="DELETE"
+            data-confirm="確定移除平台管理權限？">移除</button>
+  </li></ul>
+</section>
+</html>

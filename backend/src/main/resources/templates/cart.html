@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('購物車', ~{::section})}">
+<section id="cart-page">
+  <div class="page-heading"><h1>購物車</h1></div>
+  <nav th:replace="~{fields :: shopNav}"></nav>
+  <p id="empty-cart">購物車目前是空的。</p>
+  <div class="checkout-grid" id="checkout" hidden>
+    <div class="panel stack">
+      <h2>已選商品</h2>
+      <div id="cart-items"></div>
+      <p class="total"><span>商品合計</span> <strong id="cart-total"></strong></p>
+    </div>
+    <form class="panel stack" method="post" id="checkout-form">
+      <h2>取貨與付款</h2>
+      <div th:replace="~{fields :: contact(null)}"></div>
+      <div class="actions">
+        <button type="button" class="secondary" data-store-map="pcsc">7-ELEVEN 門市查詢</button>
+        <button type="button" class="secondary" data-store-map="ecpay" th:if="${config['ecpayMap']}">綠界電子地圖</button>
+      </div>
+      <label th:if="${config['demo'] and !config['storeMap']}">測試門市<select id="demo-branch">
+        <option value="">選擇 7-ELEVEN 測試門市</option>
+        <option value="DEMO01" data-address="台北市信義區測試路 1 號">信義測試門市</option>
+        <option value="DEMO02" data-address="台北市中山區測試路 2 號">中山測試門市</option>
+        <option value="DEMO03" data-address="新北市板橋區測試路 3 號">板橋測試門市</option>
+        <option value="DEMO04" data-address="台中市西區測試路 4 號">西區測試門市</option>
+        <option value="DEMO05" data-address="高雄市左營區測試路 5 號">左營測試門市</option>
+      </select></label>
+      <p class="payment-note">付款方式為銀行轉帳。店家接單後，可在「我的訂單」查看轉帳資訊。</p>
+      <button>送出訂單</button>
+    </form>
+  </div>
+  <template id="cart-row">
+    <article class="cart-row">
+      <img class="cart-photo" alt="">
+      <div><strong></strong><p><span></span></p></div>
+      <label>數量<input type="number" min="1" max="99" required></label>
+      <button type="button" class="secondary">移除</button>
+    </article>
+  </template>
+  <script type="application/json" id="cart-products" th:inline="javascript">/*[[${products}]]*/ []</script>
+</section>
+</html>

@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('新增商品', ~{::section})}">
+<section>
+  <nav th:replace="~{fields :: shopNav}"></nav>
+  <form th:replace="~{fields :: productEditor(${product})}"></form>
+</section>
+</html>

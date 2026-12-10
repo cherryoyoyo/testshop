@@ -23,9 +23,7 @@ services:
     volumes:
       - test_mail:/data
   backend:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
+    build: ./backend
     depends_on:
       mysql:
         condition: service_healthy
@@ -59,12 +57,8 @@ services:
       MAIL_INTERVAL_MS: ${MAIL_INTERVAL_MS:-5000}
     volumes:
       - photos:/data/photos
-  frontend:
-    build: ./frontend
-    depends_on:
-      - backend
     ports:
-      - "127.0.0.1:${WEB_PORT:-5173}:80"
+      - "127.0.0.1:${WEB_PORT:-5173}:8090"
 volumes:
   database:
   photos:

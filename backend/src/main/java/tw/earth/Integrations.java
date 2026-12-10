@@ -282,7 +282,7 @@ class Integrations {
             const key = 'simpleshop-store-map';
             const raw = sessionStorage.getItem(key);
             const draft = raw && JSON.parse(raw);
-            if (draft && draft.state === pickup.state && /^(?:\\/app|\\/)#\\/s\\/[a-z0-9-]+\\/cart$/.test(draft.returnTo)) {
+            if (draft && draft.state === pickup.state && /^(?:(?:\\/app|\\/)#\\/s|\\/shops)\\/[a-z0-9-]+\\/cart$/.test(draft.returnTo)) {
                 draft.selected = pickup;
                 sessionStorage.setItem(key, JSON.stringify(draft));
                 location.replace(draft.returnTo);

@@ -1,34 +1,91 @@
 <!doctype html>
 <html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: page('訂單管理', ~{::section})}">
-<section>
-  <div class="heading">
-    <div><p th:text="${store['name']}"></p><h1>訂單管理</h1></div>
-    <div class="actions">
-      <a class="button" th:href="${'/app#/s/' + store['slug'] + '/manage'}">查看或編輯訂單</a>
-      <a th:href="${'/app#/s/' + store['slug']}">管理商品與店家設定</a>
-    </div>
-  </div>
-  <nav class="actions" th:if="${stores.size() > 1}" aria-label="切換管理店家">
+      th:replace="~{layout :: page(${manage ? '訂單管理' : '我的訂單'}, ~{::section})}">
+<section class="stack orders-view" id="orders-page" th:data-manage="${manage}">
+  <h1 th:text="${manage ? '訂單管理' : '我的訂單'}"></h1>
+  <nav th:replace="~{fields :: shopNav}"></nav>
+  <nav class="actions" th:if="${manage and stores.size() > 1}" aria-label="切換管理店家">
     <a th:each="other : ${stores}" th:href="@{/shops/{slug}/manage(slug=${other['slug']})}" th:text="${other['name']}"></a>
   </nav>
-  <p th:if="${orders.isEmpty()}">目前沒有訂單。</p>
-  <div class="table-scroll" th:unless="${orders.isEmpty()}">
-    <table>
-      <thead><tr><th scope="col">訂單</th><th scope="col">收件人</th><th scope="col">金額</th><th scope="col">狀態</th></tr></thead>
-      <tbody>
-        <tr th:each="order : ${orders}">
-          <td th:text="${'#' + order['id']}"></td><td th:text="${order['recipient']}"></td>
-          <td th:text="${'NT$ ' + order['total']}"></td>
-          <td th:switch="${order['status']}">
-            <span th:case="'PLACED'">已下單</span><span th:case="'WAITING'">已接單未付款</span>
-            <span th:case="'PREPARING'">已付款待出貨</span><span th:case="'SHIPPED'">已出貨</span>
-            <span th:case="'COMPLETED'">已完成</span><span th:case="'CANCELLED'">已取消</span>
-            <span th:case="*" th:text="${order['status']}"></span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+  <div class="actions">
+    <button type="button" data-history="false" aria-pressed="true">進行中訂單</button>
+    <button type="button" class="secondary" data-history="true" aria-pressed="false">歷史訂單 <span id="history-unread"></span></button>
+    <a th:href="${'/shops/' + store['slug'] + (manage ? '/manage' : '/orders')}">重新整理</a>
   </div>
+  <div class="order-search">
+    <label>搜尋訂單<input type="search" id="search-orders" placeholder="訂單編號、收件人、商品或門市"></label>
+    <label>訂單日期<input type="date" id="date-orders"></label>
+  </div>
+  <p id="no-orders" hidden>沒有符合條件的訂單。</p>
+  <article class="panel stack order" th:each="order : ${orders}" th:data-order="${order['id']}" th:data-revision="${order['revision']}"
+           th:data-unread="${order['unread_revision']}" th:data-status="${order['status']}" th:data-time="${order['created_at']}">
+    <h2 th:text="${'訂單 #' + order['id']}"></h2>
+    <p><time></time> · <strong class="status" th:data-status="${order['status']}" data-status-label></strong></p>
+    <div class="order-contact">
+      <div><strong>收件人資訊</strong><p th:text="${order['recipient'] + ' · ' + order['phone'] + ' · ' + order['email']}"></p></div>
+      <div><strong>7-ELEVEN 取貨資訊</strong><p th:text="${order['pickup_name'] + '（' + order['pickup_code'] + '）' + order['pickup_address']}"></p></div>
+    </div>
+    <div class="order-table-wrap table-scroll">
+      <table class="order-table">
+        <thead><tr><th>商品／款式</th><th>數量</th><th>單價</th><th>小計</th></tr></thead>
+        <tbody>
+          <tr th:each="item : ${order['items']}">
+            <td>
+              <details th:if="${manage}"><summary th:text="${item['product_name'] + ' · ' + item['variant_name']}"></summary>
+                <img class="preview" th:if="${item['product_photo'] != null}" th:src="${item['product_photo']}" alt="">
+                <p th:text="${item['product_description']}"></p>
+              </details>
+              <span th:unless="${manage}" th:text="${item['product_name'] + ' · ' + item['variant_name']}"></span>
+            </td>
+            <td th:text="${item['quantity']}"></td><td th:text="${'NT$ ' + item['unit_price']}"></td>
+            <td th:text="${'NT$ ' + (item['quantity'] * item['unit_price'])}"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p th:text="${'訂單總額 NT$ ' + order['total'] + (order['received'] > 0 ? ' · 已收 NT$ ' + order['received'] : '')}"></p>
+    <p th:if="${order['bank'] != null}" class="payment-note multiline" th:text="${'轉帳資訊：' + order['bank']}"></p>
+    <p th:if="${order['mail_state'] != null}" th:data-mail-status="${order['mail_state']}"></p>
+    <div class="actions">
+      <label th:if="${manage and order['status'] != 'CANCELLED'}">更新狀態<select data-order-status></select></label>
+      <button type="button" class="secondary" data-cancel-order
+              th:if="${(order['status'] == 'PLACED' or order['status'] == 'WAITING') and order['received'] == 0}">取消訂單</button>
+    </div>
+    <details th:if="${manage and (order['status'] == 'PLACED' or order['status'] == 'WAITING' or order['status'] == 'PREPARING')}">
+      <summary>編輯訂單</summary>
+      <form method="post" data-order-editor>
+        <div th:replace="~{fields :: contact(${order})}"></div>
+        <div data-items>
+          <fieldset th:each="item : ${order['items']}" th:data-variant-id="${item['variant_id']}">
+            <legend th:text="${item['product_name'] + ' · ' + item['variant_name']}"></legend>
+            <label>數量<input name="quantity" type="number" min="1" max="99" th:value="${item['quantity']}" required></label>
+            <label>單價<input name="unitPrice" type="number" min="1" max="1000000" th:value="${item['unit_price']}" required></label>
+            <button type="button" class="secondary" data-remove-row>移除品項</button>
+          </fieldset>
+        </div>
+        <div class="actions">
+          <select aria-label="選擇新增品項" data-choose-item>
+            <option value="">選擇商品款式</option>
+            <th:block th:each="product : ${products}">
+              <option th:each="variant : ${product['variants']}" th:value="${variant['id']}" th:data-price="${variant['price']}"
+                      th:text="${product['name'] + ' · ' + variant['name']}"></option>
+            </th:block>
+          </select>
+          <button type="button" class="secondary" data-add-item>加入品項</button>
+        </div>
+        <template data-item-template>
+          <fieldset>
+            <legend></legend>
+            <label>數量<input name="quantity" type="number" min="1" max="99" value="1" required></label>
+            <label>單價<input name="unitPrice" type="number" min="1" max="1000000" required></label>
+            <button type="button" class="secondary" data-remove-row>移除品項</button>
+          </fieldset>
+        </template>
+        <div class="actions"><span data-items-total></span><button type="button" class="secondary" data-use-total>套用合計</button></div>
+        <label>訂單應收總額（NT$）<input name="total" type="number" min="1" max="4950000000" th:value="${order['total']}" required></label>
+        <button>儲存訂單</button>
+      </form>
+    </details>
+  </article>
 </section>
 </html>

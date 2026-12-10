@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(${product['name']}, ~{::section})}">
+<section>
+  <nav th:replace="~{fields :: shopNav}"></nav>
+  <div class="panel product-detail">
+    <img class="product-photo" th:src="${product['photo']}" th:alt="${product['name']}">
+    <div class="product-content">
+      <h1 th:text="${product['name']}"></h1>
+      <p class="description multiline" th:text="${product['description']}"></p>
+      <form th:replace="~{fields :: buy(${product})}"></form>
+    </div>
+  </div>
+  <details th:if="${canManage}" class="panel">
+    <summary>編輯商品</summary>
+    <form th:replace="~{fields :: productEditor(${product})}"></form>
+  </details>
+</section>
+</html>

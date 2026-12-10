@@ -2,20 +2,32 @@
 <html lang="zh-Hant" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{layout :: page('商店總覽', ~{::section})}">
 <section>
-  <div class="heading">
-    <h1 th:text="${user['role'] == 'platform' ? '商店總覽' : '商店'}">商店總覽</h1>
-    <a class="button" th:if="${user['role'] == 'platform'}" th:href="@{/app}">平台管理工作台</a>
+  <div class="page-heading">
+    <div><p class="eyebrow">EASYSHOP</p><h1 th:text="${user['role'] == 'platform' ? '商店總覽' : '商店'}">商店總覽</h1></div>
+    <a th:if="${user['platformOwner']}" th:href="@{/platform/admins}">平台管理員</a>
   </div>
   <p th:if="${stores.isEmpty()}">目前沒有商店。</p>
-  <div class="grid">
-    <article class="panel" th:each="store : ${stores}">
-      <h2 th:text="${store['name']}"></h2>
+  <ul class="panel store-list">
+    <li class="store-row" th:each="store : ${stores}">
+      <div><h2 th:text="${store['name']}"></h2>
       <p th:text="${store['description']}"></p>
-      <div class="actions">
+      <p th:if="${store['managers'] != null}" th:text="${'管理人員：' + #strings.listJoin(store['managers'], '、')}"></p>
+      </div><div class="actions">
         <a th:href="@{/shops/{slug}(slug=${store['slug']})}">查看商店</a>
         <a th:if="${user['role'] == 'platform'}" th:href="@{/shops/{slug}/manage(slug=${store['slug']})}">訂單管理</a>
+        <a th:if="${user['role'] == 'platform'}" th:href="@{/shops/{slug}/members(slug=${store['slug']})}">新增管理人員</a>
       </div>
-    </article>
-  </div>
+    </li>
+  </ul>
+  <details th:if="${user['role'] == 'platform'}" class="panel">
+    <summary>新增商店</summary>
+    <form method="post" data-api="/stores">
+      <label>商店名稱<input name="name" maxlength="100" required></label>
+      <label>商店代碼<input name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="60" required></label>
+      <label>商店介紹<textarea name="description" maxlength="400" required></textarea></label>
+      <label>轉帳資訊<textarea name="bank" maxlength="500" required></textarea></label>
+      <button>新增商店</button>
+    </form>
+  </details>
 </section>
 </html>
